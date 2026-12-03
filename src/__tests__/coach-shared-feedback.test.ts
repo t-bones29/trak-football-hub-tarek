@@ -17,7 +17,8 @@ import { join } from 'node:path'
  * `setShared(note)` and every private note becomes publishable in one tap.
  */
 
-const PAGE = join(process.cwd(), 'src', 'pages', 'coach', 'CoachAssessPage.tsx')
+// TRAK-715: the Assessment's steps, and their writes, moved out of the page (CoachAssessPage) into AssessmentSteps.
+const PAGE = join(process.cwd(), 'src', 'components', 'coach', 'AssessmentSteps.tsx')
 const PLAYER_HOME = join(process.cwd(), 'src', 'pages', 'player', 'PlayerHome.tsx')
 
 /** Source with comments stripped — prose must not satisfy or trip these. */
