@@ -192,7 +192,7 @@ function ThisWeek({ topics, played }: { topics: Topic[]; played: ReadonlySet<str
 function AllTopics({ curriculum, player, played, first }: { curriculum: Curriculum; player: Player; played: ReadonlySet<string>; first: AreaId }) {
   const { t } = useTranslation()
   const [area, setArea] = useState(first)
-  return <section aria-labelledby="pir-all" className="grid gap-3">
+  return <section aria-labelledby="pir-all" className="grid grid-cols-[minmax(0,1fr)] gap-3">
     <SectionLabel id="pir-all">{t('playItRight:allTopics')}</SectionLabel>
     <div className="laptop:max-w-[560px]">
       <SegmentedControl label={t('playItRight:area')} value={area} onValueChange={id => setArea(id as AreaId)}
