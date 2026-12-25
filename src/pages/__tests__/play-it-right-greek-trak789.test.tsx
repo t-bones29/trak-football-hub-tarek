@@ -3,20 +3,13 @@
  * pages, as Commitment's are since TRAK-787 and Behaviour and attitude's and Sportsmanship's since TRAK-788. Written once
  * and shipped with Trak, nothing translated while someone reads. English stays word for word; Off the field and the
  * senior stories wait for step 4.
+ * TRAK-1002: Development › Play It Right moved to the new topics, so its check here is gone.
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createRequire } from 'node:module'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, screen, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
-import { renderApp } from '../../../tests/support/render-app'
-import { signInAs } from '../../../tests/support/session'
-import { server } from '../../../tests/msw/server'
-import { table, rpc, rpcRows } from '../../../tests/msw/supabase'
-import { i18n, showLanguage, SOURCE_LANGUAGE } from '@/lib/i18n'
-import { MOMENTS, PARTS, shownOrder, speaker, type Moment } from '@/lib/library/play-it-right'
-import { partCalls } from '@/lib/play-it-right-player'
+import { describe, expect, it, vi } from 'vitest'
+import { MOMENTS, speaker, type Moment } from '@/lib/library/play-it-right'
 import greek from '@/lib/library/play-it-right.el.json'
 
 const G = greek as unknown as {
@@ -126,52 +119,4 @@ describe('TRAK-789: the old page in Greek', () => {
     expect(answered).toBe(60)
     expect(errors).toEqual([])
   }, 20_000)
-})
-
-let n = 0
-function player() {
-  const me = { id: `player-789-${++n}` }
-  signInAs(me)
-  server.use(
-    table('profiles', [{ id: 'p', user_id: me.id, role: 'player', full_name: 'Gavi Páez' }]),
-    table('player_details', [{ current_club: null, age_group: 'U16' }]),
-    table('squad_players', [{ id: 'sq-789', coach_user_id: 'coach-789', age_group: 'U16', status: 'active' }]),
-    table('matches', []), table('coach_assessments', []), table('game_for_family', []), table('game_review_for_family', []),
-    table('game_for_player', []), table('event_absences', []), table('report_for_player', []),
-    rpcRows('child_events', []), rpcRows('child_training_attendance', [{ attended: 0, total: 0 }]), rpcRows('child_training_plan', []),
-    rpc('family_training_history', () => []), rpc('get_player_invites_for_current_user', () => []),
-    rpc('my_consent_status', () => ({ required: false, invited_parent: null })),
-    rpc('my_session_is_live', () => true),
-    rpc('family_feature_on', ({ p_feature }) => ['family_look', 'player_frame'].includes(p_feature as string)),
-    rpcRows('family_academy', [{ name: 'Crescent Park', logo_url: null }]),
-    rpc('my_tasks', () => []), rpc('season_plan_for_player', () => []),
-  )
-}
-
-describe('TRAK-789: in Trak, in Greek', () => {
-  afterEach(async () => { cleanup(); await i18n.changeLanguage(SOURCE_LANGUAGE); localStorage.clear() })
-
-  for (const id of ['train', 'match']) {
-    it(`Development › Play It Right: the ${id} row opens its first moment, and its answer, in Greek`, async () => {
-      await showLanguage('el')
-      const user = userEvent.setup()
-      player()
-      renderApp('/player/development/play-it-right')
-      const part = PARTS.find(p => p.id === id)!
-      await user.click(await screen.findByRole('link', { name: new RegExp(G.code[id].name) }, { timeout: 8000 }))
-      const [first] = partCalls(part)
-      const g = G.moments[first.id]
-      const moment = await screen.findByRole('article', { name: g.title })
-      expect(moment).toHaveTextContent(`${G.code[id].name}: στιγμή αγώνα`)
-      const calls = within(screen.getByRole('list', { name: g.q })).getAllByRole('button')
-      expect(calls.map(b => b.textContent)).toEqual(shownOrder(first.id, g.opts.length).map(i => g.opts[i]))
-
-      await user.click(screen.getByRole('button', { name: g.opts[1] }))
-      expect(screen.getByText(g.fb[0])).toBeInTheDocument()
-      expect(screen.getByText(g.fb[1])).toBeInTheDocument()
-      expect(screen.getByText(g.coach)).toBeInTheDocument()
-      expect(screen.getByText(g.why.you)).toBeInTheDocument()
-      expect(screen.getByText(g.tip)).toBeInTheDocument()
-    }, 20_000)
-  }
 })

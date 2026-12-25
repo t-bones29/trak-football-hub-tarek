@@ -2,9 +2,9 @@ import { test, expect, type BrowserContext } from '@playwright/test'
 
 // TRAK-773 (Stats and Development, steps TRAK-774–779): with player_frame on, in a real browser on a
 // phone (390×844) and a laptop (1440×900). Stats: Your level first, This season last, no Objectives on track.
-// Development opens on Objectives with the tabs Objectives, Play It Right, Reports; Reports is the list alone. Play It
-// Right: this week's part with the week's count from the account, Play a moment, a pick showing the best call, what the
-// coach saw and why it matters, saved once; the old Play It Right address lands there. Nothing scrolls sideways.
+// Development opens on Objectives with the tabs Objectives, Play It Right, Reports; Reports is the list alone. The old
+// Play It Right address lands on Development's (TRAK-1002 moved that page to the new topics, so its checks here went).
+// Nothing scrolls sideways.
 // Production build, synthetic intercepted backend. Footballers' names.
 const PLAYER = '97773000-0000-4000-8000-000000000001'
 const ORIGIN = 'http://127.0.0.1:4189'
@@ -104,35 +104,6 @@ for (const [width, height, label] of [[390, 844, 'phone'], [1440, 900, 'laptop']
     await expect(page.getByRole('list', { name: 'Reports' }).getByRole('link', { name: 'November report' })).toBeVisible({ timeout: 15_000 })
     await expect(page.getByRole('region', { name: 'Your level' })).toHaveCount(0)
     await page.screenshot({ path: info.outputPath(`3-reports-${label}.png`), fullPage: true })
-
-    // Play It Right: week 1, Commitment, one moment played on the account.
-    await page.getByRole('tab', { name: 'Play It Right' }).click()
-    const week = page.getByRole('region', { name: 'Commitment' })
-    await expect(week).toContainText('This week: Part 1 of 6', { timeout: 15_000 })
-    await expect(week).toContainText(/1 of \d+ moments this week/)
-    await expect(week.getByRole('heading', { name: 'Commitment' })).toHaveCSS('font-family', /Big Shoulders/)
-    await expect(page.getByRole('region', { name: 'All six parts, any time' }).getByRole('link')).toHaveCount(6)
-    await sideways()
-    await page.screenshot({ path: info.outputPath(`4-play-it-right-${label}.png`), fullPage: true })
-
-    // Play a moment: c1 is played, so the week's next one, c4 (c2 and c3 come in later weeks).
-    await week.getByRole('button', { name: 'Play a moment' }).click()
-    await expect(page).toHaveURL(/\/player\/development\/play-it-right\/c4$/)
-    const moment = page.getByRole('article')
-    await expect(moment).toContainText('Commitment: match moment')
-    await page.screenshot({ path: info.outputPath(`5-moment-${label}.png`), fullPage: true })
-    const calls = moment.getByRole('list').last().getByRole('button')
-    await calls.last().click()
-    await expect(moment.getByText(/^(The best call|Your call was the best call)$/)).toBeVisible()
-    await expect(moment.getByText('What the coach saw')).toBeVisible()
-    await expect(moment.getByText('Why it matters')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Next moment' })).toBeVisible()
-    await expect.poll(() => saved).toEqual([{ moment_id: 'c4' }])
-    await sideways()
-    await page.screenshot({ path: info.outputPath(`6-after-pick-${label}.png`), fullPage: true })
-
-    await moment.getByRole('link', { name: 'Play It Right' }).click()
-    await expect(page.getByRole('region', { name: 'Commitment' })).toContainText(/2 of \d+ moments this week/)
 
     // The old Play It Right address lands here.
     await page.goto('/player/trainings?page=play-it-right')
