@@ -13,7 +13,8 @@ import { BallBar, PixelArt } from '@/components/player/play-it-right/PixelArt'
 import SegmentedControl from '@/components/arc/segmented-control/segmented-control'
 import { partById, shownOrder, type Moment } from '@/lib/library/play-it-right'
 import { finished, maySee, weekFor, type AreaId, type Curriculum, type Player, type Topic } from '@/lib/library/curriculum'
-import { stationsFor } from '@/lib/library/stations'
+import { stationsFor, type Station } from '@/lib/library/stations'
+import { StationPitch } from '@/components/player/play-it-right/StationPitch'
 import { PLAY_IT_RIGHT, homeworkPath, nextAfter, planWeek, playMomentPath, runOf, topicPath, useCurriculum, useHomeworkMoments, usePlayed,
   useTopicPlayer } from '@/lib/play-it-right-player'
 import { useAnswerTask, useMyTasks } from '@/lib/tasks'
@@ -44,7 +45,8 @@ import { CARD, CARD_EDGE, RowButton } from '@/components/trak/standard'
    This week: the plan's topics for this player (weekFor: one above their age gives way, a goalkeeper's comes fifth) on
    the ball bar, ticked once every round but the practice is played; the next one has Play. All topics: an area's
    stations and their topics. When you need it: the three safety topics. An old moment's address opens the page; the
-   old moments play only in homework a coach already sent (PlayItRightHomework), until step 15. */
+   old moments play only in homework a coach already sent (PlayItRightHomework), until step 15.
+   TRAK-1018 (new look 8/15): All topics puts an area's stations on a pitch (StationPitch); a station shows its topics. */
 
 type Words = ReturnType<typeof usePlayItRightWords>
 
@@ -187,21 +189,34 @@ function ThisWeek({ topics, played }: { topics: Topic[]; played: ReadonlySet<str
   </section>
 }
 
-/** All topics, by area: each station's topics the player may see, a row being the name and the idea. Step 8 puts the
- *  stations on a pitch. */
-function AllTopics({ curriculum, player, played, first }: { curriculum: Curriculum; player: Player; played: ReadonlySet<string>; first: AreaId }) {
+/** Stations on one row of the pitch sit a few percent apart: row by row down it, then left to right, as the eye goes. */
+const reading = (a: Station, b: Station) => Math.round(a.at[1] / 10) - Math.round(b.at[1] / 10) || a.at[0] - b.at[0]
+
+/** All topics, by area: its stations on a pitch (StationPitch), and the chosen one's topics beside it on a laptop, under
+ *  it on a phone, a row being the name and the idea. It opens on the station with this week's next topic, else on the
+ *  first not finished (TRAK-1018). */
+function AllTopics({ curriculum, player, played, next }: { curriculum: Curriculum; player: Player; played: ReadonlySet<string>; next?: Topic }) {
   const { t } = useTranslation()
-  const [area, setArea] = useState(first)
+  const [area, setArea] = useState<AreaId>(next?.area ?? 'tec')
+  const [chosen, setChosen] = useState<string>()
+  const stations = stationsFor(curriculum, area, player).sort((a, b) => reading(a.station, b.station)).map(({ station, topics }) => {
+    const counted = topics.filter(topic => !topic.alwaysOpen)
+    return { station, topics, done: counted.filter(topic => finished(topic, played)).length, of: counted.length }
+  })
+  const now = stations.find(s => next && s.topics.includes(next))
+  const open = stations.find(s => s.station.id === chosen) ?? now ?? stations.find(s => s.done < s.of) ?? stations[0]
   return <section aria-labelledby="pir-all" className="grid grid-cols-[minmax(0,1fr)] gap-3">
     <SectionLabel id="pir-all">{t('playItRight:allTopics')}</SectionLabel>
     <div className="laptop:max-w-[560px]">
-      <SegmentedControl label={t('playItRight:area')} value={area} onValueChange={id => setArea(id as AreaId)}
+      <SegmentedControl label={t('playItRight:area')} value={area} onValueChange={id => { setArea(id as AreaId); setChosen(undefined) }}
         options={curriculum.areas.map(a => ({ value: a.id, label: t(`playItRight:areas.${a.id}`) }))} />
     </div>
-    <div className={`${CARD} grid gap-6`}>
-      {stationsFor(curriculum, area, player).map(({ station, topics }) => <section key={station.id} aria-labelledby={`pir-${station.id}`} className="grid gap-1.5">
-        <SectionLabel as="h3" id={`pir-${station.id}`}>{t(`playItRight:stations.${station.id}`)}</SectionLabel>
-        <ul className="m-0 list-none p-0">{topics.map(topic => {
+    {open && <div className={`${CARD_EDGE} grid overflow-hidden laptop:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]`}>
+      <StationPitch label={t('playItRight:stationsOf', { area: t(`playItRight:areas.${area}`) })} stations={stations}
+        chosen={open.station.id} now={now?.station.id} panel="pir-station" onChoose={setChosen} />
+      <section id="pir-station" aria-labelledby="pir-station-name" className="grid content-start gap-1.5 p-5 laptop:p-6">
+        <SectionLabel as="h3" id="pir-station-name">{t(`playItRight:stations.${open.station.id}`)}</SectionLabel>
+        <ul className="m-0 list-none p-0">{open.topics.map(topic => {
           const isDone = finished(topic, played)
           return <li key={topic.id} className={ROW}>
             <Link to={topicPath(topic.id)} className={ROW_LINK}>
@@ -215,8 +230,8 @@ function AllTopics({ curriculum, player, played, first }: { curriculum: Curricul
             {chevron}
           </li>
         })}</ul>
-      </section>)}
-    </div>
+      </section>
+    </div>}
   </section>
 }
 
@@ -253,7 +268,7 @@ function PlayItRightPage() {
     const next = week.find(topic => !finished(topic, played))
     body = <div className="grid gap-6 laptop:gap-8">
       <ThisWeek topics={week} played={played} />
-      <AllTopics curriculum={c} player={player} played={played} first={next?.area ?? 'tec'} />
+      <AllTopics curriculum={c} player={player} played={played} next={next} />
       <WhenYouNeedIt topics={c.topics.filter(topic => topic.alwaysOpen && maySee(topic, player))} />
     </div>
   }

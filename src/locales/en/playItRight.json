@@ -32,6 +32,8 @@
   "allTopics": "All topics",
   "area": "Area",
   "whenYouNeed": "When you need it",
+  "stationsOf": "{{area}} stations",
+  "stationDone": "{{name}}, {{n}} of {{total}} done",
   "areas": {
     "tec": "Technical",
     "tac": "Tactical",

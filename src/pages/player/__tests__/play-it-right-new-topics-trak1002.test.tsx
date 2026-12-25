@@ -83,10 +83,12 @@ describe('TRAK-1002: players move to the new topics', () => {
     await thisWeek()
     await user.click(screen.getByRole('button', { name: 'Technical' }))
     // Passing has tec04 (from 8) and tec07 (from 10); Duels only topics from 12, so it doesn't show. No Goalkeeper.
+    // TRAK-1018: the stations are on a pitch, and a station shows its topics once chosen.
+    await user.click(screen.getByRole('button', { name: /^Passing,/ }))
     expect(screen.getByRole('region', { name: 'Passing' })).toHaveTextContent(name('tec04'))
     expect(screen.getByRole('region', { name: 'Passing' })).not.toHaveTextContent(name('tec07'))
-    expect(screen.queryByRole('region', { name: 'Duels' })).toBeNull()
-    expect(screen.queryByRole('region', { name: 'Goalkeeper' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Duels/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Goalkeeper/ })).toBeNull()
     expect(within(screen.getByRole('region', { name: 'Passing' })).getByText(topicById(c, 'tec04')!.idea)).toBeInTheDocument()
 
     const help = screen.getByRole('region', { name: 'When you need it' })

@@ -32,6 +32,8 @@
   "allTopics": "Όλα τα θέματα",
   "area": "Τομέας",
   "whenYouNeed": "Όταν το χρειαστείς",
+  "stationsOf": "Σταθμοί: {{area}}",
+  "stationDone": "{{name}}, {{n}} από {{total}} έγιναν",
   "areas": {
     "tec": "Τεχνική",
     "tac": "Τακτική",

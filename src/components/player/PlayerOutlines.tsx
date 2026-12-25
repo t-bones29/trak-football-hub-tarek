@@ -91,7 +91,13 @@ export function PlayItRightOutline() {
         <TopicRows rows={4} />
       </div>
     </div>
-    <BoneSection><Bone className="h-10 w-full laptop:max-w-[560px]" /><div className={CARD}><TopicRows rows={3} /></div></BoneSection>
+    {/* TRAK-1018: All topics, the area's pitch and the chosen station's topics. */}
+    <BoneSection><Bone className="h-10 w-full laptop:max-w-[560px]" />
+      <div className={cn(CARD_EDGE, 'grid overflow-hidden laptop:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]')}>
+        <Bone className="aspect-[540/720] rounded-none laptop:aspect-[540/640]" />
+        <div className="grid content-start gap-1.5 p-5 laptop:p-6"><BoneText className="w-32 text-heading" /><TopicRows rows={3} /></div>
+      </div>
+    </BoneSection>
   </PageOutline>
 }
 
