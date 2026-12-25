@@ -23,7 +23,7 @@ import { useOnline } from '@/lib/online'
 import { toast } from 'sonner'
 import { useTranslation } from '@/lib/i18n'
 import { usePlayItRightWords } from '@/lib/library/play-it-right-words'
-import { RowButton } from '@/components/trak/standard'
+import { CARD, CARD_EDGE, RowButton } from '@/components/trak/standard'
 
 /* TRAK-776 (Stats and Development 3/6, index TRAK-773; mockup Dsj7R9UmG1NQJPHjk77jdN): Development › Play It Right, the
    player's own practice, any time. This week's part of the code in kit lettering with the code's line for it; a bar per
@@ -48,7 +48,6 @@ import { RowButton } from '@/components/trak/standard'
 
 type Words = ReturnType<typeof usePlayItRightWords>
 
-const card = 'rounded-2xl border border-line bg-surface'
 const focus = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
 
 /** One line of the strip: a caption, or someone saying or thinking something. */
@@ -56,7 +55,7 @@ function StripLine({ panel }: { panel: Moment['panels'][number] }) {
   const { t } = useTranslation()
   if ('cap' in panel) return <li className="rounded-2xl bg-raised px-4 py-3 text-body leading-snug text-ink-2">{panel.cap}</li>
   const thinks = 'think' in panel
-  return <li className={`rounded-2xl rounded-bl-md border border-line bg-surface px-4 py-2.5 text-body leading-snug text-ink ${thinks ? 'border-dashed italic' : ''}`}>
+  return <li className={`${CARD_EDGE} rounded-bl-md px-4 py-2.5 text-body leading-snug text-ink ${thinks ? 'border-dashed italic' : ''}`}>
     <b className="block text-meta font-semibold not-italic text-ink-3">{thinks ? t('playItRight:thinks', { who: panel.who }) : panel.who}</b>
     {thinks ? panel.think : panel.say}
   </li>
@@ -68,10 +67,10 @@ function Call({ moment, i, picked, onPick }: { moment: Moment; i: number; picked
   const best = i === 0
   const shown = picked !== null && (best || i === picked)
   const tag = !shown ? null : best ? t(picked === 0 ? 'playItRight:yourBestCall' : 'playItRight:bestCall') : t('playItRight:yourCall')
-  const ring = picked === null ? 'border-line' : best ? 'border-success ring-1 ring-inset ring-success' : i === picked ? 'border-ink-3 ring-1 ring-inset ring-ink-3' : 'border-line'
+  const ring = picked === null ? '' : best ? '!border-success ring-1 ring-inset ring-success' : i === picked ? '!border-ink-3 ring-1 ring-inset ring-ink-3' : ''
   return <li>
     <RowButton disabled={picked !== null} onClick={() => onPick(i)} data-best={picked !== null && best ? '' : undefined}
-      className={`grid min-h-12 w-full gap-1 rounded-2xl border bg-surface px-4 py-3 text-left text-body leading-snug text-ink enabled:hover:bg-raised ${ring}`}>
+      className={`grid min-h-12 w-full gap-1 ${CARD_EDGE} px-4 py-3 text-left text-body leading-snug text-ink enabled:hover:bg-raised ${ring}`}>
       {tag && <span className={`text-note font-semibold ${best ? 'text-success' : 'text-ink-3'}`}>{tag}</span>}
       <span>{moment.opts[i]}</span>
       {shown && <span className="text-caption text-ink-2">{moment.fb[i]}</span>}
@@ -87,7 +86,7 @@ function AfterPick({ moment, next, done }: { moment: Moment; next: string | null
   useEffect(() => { ref.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }) }, [])
   const label = 'm-0 text-caption font-normal text-ink-3'
   return <div ref={ref} className="grid gap-4">
-    <div className={`${card} grid gap-5 p-5 laptop:p-6`}>
+    <div className={`${CARD} grid gap-5`}>
       <div className="grid gap-1"><h3 className={label}>{t('playItRight:coachSaw')}</h3><p className="m-0 text-body text-ink">{moment.coach}</p></div>
       <div className="grid gap-2">
         <h3 className={label}>{t('playItRight:whyMatters')}</h3>
@@ -158,7 +157,7 @@ function ThisWeek({ topics, played }: { topics: Topic[]; played: ReadonlySet<str
   const done = topics.filter(topic => finished(topic, played)).length
   const next = topics.find(topic => !finished(topic, played))
   const count = t('playItRight:ofTotal', { n: done, total: topics.length })
-  return <section aria-labelledby="pir-week" className={`${card} grid overflow-hidden laptop:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]`}>
+  return <section aria-labelledby="pir-week" className={`${CARD_EDGE} grid overflow-hidden laptop:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]`}>
     <PixelArt move={next?.id ?? 'cheer'} label={next ? t('playItRight:artOf', { name: next.name }) : t('playItRight:artCheer')}
       className="h-[210px] laptop:h-full laptop:min-h-[380px]" />
     <div className="grid content-start gap-3.5 px-5 pb-2 pt-5 laptop:p-6 laptop:pb-3">
@@ -199,7 +198,7 @@ function AllTopics({ curriculum, player, played, first }: { curriculum: Curricul
       <SegmentedControl label={t('playItRight:area')} value={area} onValueChange={id => setArea(id as AreaId)}
         options={curriculum.areas.map(a => ({ value: a.id, label: t(`playItRight:areas.${a.id}`) }))} />
     </div>
-    <div className={`${card} grid gap-6 p-5 laptop:p-6`}>
+    <div className={`${CARD} grid gap-6`}>
       {stationsFor(curriculum, area, player).map(({ station, topics }) => <section key={station.id} aria-labelledby={`pir-${station.id}`} className="grid gap-1.5">
         <SectionLabel as="h3" id={`pir-${station.id}`}>{t(`playItRight:stations.${station.id}`)}</SectionLabel>
         <ul className="m-0 list-none p-0">{topics.map(topic => {
@@ -226,7 +225,7 @@ function WhenYouNeedIt({ topics }: { topics: Topic[] }) {
   const { t } = useTranslation()
   return <section aria-labelledby="pir-help" className="grid gap-3">
     <SectionLabel id="pir-help">{t('playItRight:whenYouNeed')}</SectionLabel>
-    <ul className={`m-0 list-none divide-y divide-line overflow-hidden p-0 ${card}`}>
+    <ul className={`m-0 list-none divide-y divide-line overflow-hidden p-0 ${CARD_EDGE}`}>
       {topics.map(topic => <li key={topic.id}>
         <Link to={topicPath(topic.id)} className={`flex w-full items-center gap-3 px-5 py-3.5 text-left hover:bg-raised laptop:px-6 ${focus}`}>
           <span className="min-w-0 flex-1 text-body font-medium text-ink">{topic.name}</span>{chevron}
@@ -297,19 +296,19 @@ export function PlayItRightHomework() {
   else if (moment) body = <PlayMoment key={moment.id} moment={moment} week={week} played={played} markPlayed={markPlayed} words={words}
     homework={{ taskId: taskId!, run: data.run }} />
   else body = <>
-    <section aria-labelledby="pir-homework" className={`${card} grid gap-3 p-5 laptop:p-6`}>
+    <section aria-labelledby="pir-homework" className={`${CARD} grid gap-3`}>
       <p className="m-0 text-caption text-ink-3">{t('playItRight:homeworkPart', { n: data.part.n })}</p>
       <h2 id="pir-homework" className="m-0 font-kit kit-card leading-none text-ink">{words.part(data.part).name}</h2>
       <p className="m-0 text-body text-ink-2">{words.part(data.part).line}</p>
     </section>
     {/* The task as Home shows it: Done is the player's to press, with Undo until it's due. */}
-    {task && <div className={`${card} overflow-hidden`}>
+    {task && <div className={`${CARD_EDGE} overflow-hidden`}>
       <TaskCard task={task} offline={!online} line={false} opens={false}
         onAnswer={undo => answer.mutate({ taskId: task.task_id, undo }, { onError: () => toast(t('common:taskDidntSave')) })} />
     </div>}
     <section aria-labelledby="pir-five" className="grid gap-3">
       <SectionLabel id="pir-five">{t('playItRight:theFive')}</SectionLabel>
-      <ol className={`m-0 list-none divide-y divide-line overflow-hidden p-0 ${card}`}>
+      <ol className={`m-0 list-none divide-y divide-line overflow-hidden p-0 ${CARD_EDGE}`}>
         {data.run.map((m, i) => <li key={m.id}>
           <Link to={homeworkPath(taskId!, m)} className={`flex w-full items-center gap-3 px-5 py-3.5 text-left hover:bg-raised laptop:px-6 ${focus}`}>
             <span aria-hidden="true" className={`grid size-8 flex-none place-items-center rounded-full text-caption font-medium ${played.has(m.id) ? 'bg-success text-on-brand' : 'bg-raised text-ink-2'}`}>
