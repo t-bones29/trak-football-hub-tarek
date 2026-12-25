@@ -78,17 +78,27 @@ export function ReportsOutline() {
   return <PageOutline><BoneSection><BoneRows rows={3} picture /></BoneSection></PageOutline>
 }
 
-/** Development, Play It Right: this week's part, then all six. */
+/** Development, Play It Right: this week's topics, then all of them. */
 export function PlayItRightOutline() {
   return <PageOutline>
-    <div className={cn(BONE_CARD, 'grid justify-items-start gap-4')}>
-      <BoneText className="w-36 text-caption" /><Bone className="h-11 w-56" /><PartLine />
-      <span className="grid w-full gap-2"><Bone className="h-1.5 w-full" /><BoneText className="w-44 text-caption" /></span>
-      <Bone className="h-11 w-36 rounded-full" /><span className="grid w-full"><BoneText className="w-full text-caption" /><BoneText className="w-24 text-caption laptop:hidden" /></span>
+    {/* TRAK-1002: This week (the art, the title and count, the ball bar, the topics), All topics, When you need it. */}
+    <div className={cn(BONE_EDGE, 'grid overflow-hidden laptop:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]')}>
+      <Bone className="h-[210px] rounded-none laptop:h-full laptop:min-h-[380px]" />
+      <div className="grid content-start gap-3.5 px-5 pb-2 pt-5 laptop:p-6 laptop:pb-3">
+        <span className="flex items-end justify-between gap-3"><Bone className="h-11 w-44" /><BoneText className="w-10 text-caption" /></span>
+        <Bone className="h-14 w-full" />
+        <TopicRows rows={4} />
+      </div>
     </div>
-    <BoneSection><PartRows rows={6} /></BoneSection>
+    <BoneSection><Bone className="h-10 w-full laptop:max-w-[560px]" /><div className={BONE_CARD}><TopicRows rows={3} /></div></BoneSection>
   </PageOutline>
 }
+
+/** Topics as rows: the tick, then the name over a line. */
+const TopicRows = ({ rows }: { rows: number }) => <div className={cn(LINES, 'grid')}>{Array.from({ length: rows }, (_, i) =>
+  <div key={i} className="flex min-h-14 items-center gap-3 py-2"><Bone className="size-6 flex-none rounded-full" />
+    <span className="grid min-w-0 flex-1"><BoneText className={cn('text-body', i % 2 ? 'w-32' : 'w-40')} /><BoneText className="w-24 text-caption" /></span>
+  </div>)}</div>
 
 /** What the code asks in a part: four lines on a phone, one on a laptop. */
 const PartLine = () => <span className="grid w-full">{['w-full', 'w-11/12 laptop:hidden', 'w-full laptop:hidden', 'w-3/5 laptop:hidden'].map(wide => <BoneText key={wide} className={cn('text-body', wide)} />)}</span>

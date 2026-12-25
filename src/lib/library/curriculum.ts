@@ -1,7 +1,7 @@
 /* TRAK-996 (Play It Right, new content 1/12, index TRAK-995): Trak's own topics for Play It Right, in four areas, each
    played as short rounds, and the 18-week plan. The content is curriculum.json, loaded only when asked for (it is
-   large). An id is saved with what a player has played, so it never changes once shipped. Nothing shows this yet: the
-   old moments (play-it-right.ts) stay beside it until step 12. */
+   large). An id is saved with what a player has played, so it never changes once shipped. Players see it from TRAK-1002
+   (new look 7/15); the old moments (play-it-right.ts) stay for homework a coach already sent, until step 15. */
 
 export type AreaId = 'tec' | 'tac' | 'phy' | 'att'
 
@@ -98,6 +98,29 @@ export function weekOf(c: Curriculum, week: number) {
 /** The age the youngest topics are for: anyone younger, or with no date of birth on file, sees these. */
 const YOUNGEST = 8
 
+/** What decides the topics a player sees. */
+export interface Player { age: number | null; position: string | null }
+
 /** Whether a player sees a topic: from its age up, and Goalkeeping only as a goalkeeper (squad_players.position). */
-export const maySee = (topic: Topic, player: { age: number | null; position: string | null }) =>
+export const maySee = (topic: Topic, player: Player) =>
   topic.minAge <= Math.max(player.age ?? YOUNGEST, YOUNGEST) && (!topic.keepersOnly || player.position === 'Goalkeeper')
+
+/** TRAK-1002: a topic counts once every round but the practice is played. A safety topic never counts. */
+export const finished = (topic: Topic, played: ReadonlySet<string>) =>
+  !topic.alwaysOpen && topic.rounds.every(r => r.type === 'do' || played.has(r.id))
+
+/** TRAK-1002: a player's week, from the plan. A topic above their age gives way to the next of its area they may see
+ *  and hadn't finished when the week began (`playedBefore`, so finishing it this week doesn't swap it again); with all
+ *  of those finished, the first of them again, so a week is always four. A goalkeeper's topic comes first, as a fifth. */
+export function weekFor(c: Curriculum, week: number, player: Player, playedBefore: ReadonlySet<string>): Topic[] {
+  const plan = c.plan.find(w => w.week === week)
+  if (!plan) return []
+  const four = plan.topics.map(id => topicById(c, id)).filter((t): t is Topic => !!t).map(t => {
+    if (maySee(t, player)) return t
+    const area = topicsOf(c, t.area), at = area.indexOf(t)
+    const after = [...area.slice(at + 1), ...area.slice(0, at)].filter(o => !o.alwaysOpen && !o.keepersOnly && maySee(o, player))
+    return after.find(o => !finished(o, playedBefore)) ?? after[0]
+  }).filter((t): t is Topic => !!t)
+  const keepers = topicById(c, plan.keepers)
+  return keepers && maySee(keepers, player) ? [keepers, ...four] : four
+}

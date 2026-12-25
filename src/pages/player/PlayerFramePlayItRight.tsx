@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { startOfWeek } from 'date-fns'
 import { Check, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 import { MobileShell } from '@/components/trak'
@@ -8,9 +9,13 @@ import { SectionLabel } from '@/components/trak/standard/SectionLabel'
 import { DevelopmentTabs } from '@/components/player/DevelopmentTabs'
 import { Arriving } from '@/components/trak/Outline'
 import { MomentOutline, PlayItRightHomeworkOutline, PlayItRightOutline } from '@/components/player/PlayerOutlines'
-import { PARTS, partById, shownOrder, type Moment } from '@/lib/library/play-it-right'
-import { CALLS, PLAY_IT_RIGHT, homeworkPath, nextAfter, partCalls, partOfWeek, planWeek, playMomentPath, runOf, toPlay, useHomeworkMoments,
-  usePlayed, weekCalls } from '@/lib/play-it-right-player'
+import { BallBar, PixelArt } from '@/components/player/play-it-right/PixelArt'
+import SegmentedControl from '@/components/arc/segmented-control/segmented-control'
+import { partById, shownOrder, type Moment } from '@/lib/library/play-it-right'
+import { finished, maySee, weekFor, type AreaId, type Curriculum, type Player, type Topic } from '@/lib/library/curriculum'
+import { stationsFor } from '@/lib/library/stations'
+import { PLAY_IT_RIGHT, homeworkPath, nextAfter, planWeek, playMomentPath, runOf, topicPath, useCurriculum, useHomeworkMoments, usePlayed,
+  useTopicPlayer } from '@/lib/play-it-right-player'
 import { useAnswerTask, useMyTasks } from '@/lib/tasks'
 import { TaskCard } from '@/components/trak/TaskCard'
 import { LoadError } from '@/components/trak/LoadError'
@@ -34,61 +39,17 @@ import { RowButton } from '@/components/trak/standard'
    never shows English first. Ids, order and Next stay the content's own.
    TRAK-894 (B1, mockup 18 Dec): a coach's Play It Right homework, opened from its task: the part, the task with its
    Done (the player presses it; playing the five doesn't), and the five moments the coach's send chose. Each moment
-   plays as any other, Next goes through the five in order, and the last ends on Done, back to the homework. */
+   plays as any other, Next goes through the five in order, and the last ends on Done, back to the homework.
+   TRAK-1002 (Play It Right, new look 7/15, index TRAK-1011; the mockup's play()): the page moves to the new topics.
+   This week: the plan's topics for this player (weekFor: one above their age gives way, a goalkeeper's comes fifth) on
+   the ball bar, ticked once every round but the practice is played; the next one has Play. All topics: an area's
+   stations and their topics. When you need it: the three safety topics. An old moment's address opens the page; the
+   old moments play only in homework a coach already sent (PlayItRightHomework), until step 15. */
 
 type Words = ReturnType<typeof usePlayItRightWords>
 
 const card = 'rounded-2xl border border-line bg-surface'
 const focus = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
-
-/** This week: the part, its line, the week's bars and count. */
-function ThisWeek({ week, played, words }: { week: number; played: ReadonlySet<string>; words: Words }) {
-  const { t } = useTranslation()
-  const navigate = useNavigate()
-  const part = words.part(partOfWeek(week))
-  const calls = weekCalls(week)
-  const total = calls.length
-  const done = calls.filter(m => played.has(m.id)).length
-  return <section aria-labelledby="pir-week" className={`${card} grid gap-4 p-5 laptop:p-6`}>
-    <p className="m-0 text-caption text-ink-3">{t('playItRight:thisWeekPart', { n: part.n })}</p>
-    <h2 id="pir-week" className="m-0 font-kit kit-card leading-none text-ink">{part.name}</h2>
-    <p className="m-0 text-body text-ink-2">{part.line}</p>
-    <div className="grid gap-2">
-      <div aria-hidden="true" className="grid gap-1" style={{ gridTemplateColumns: `repeat(${total}, minmax(0, 1fr))` }}>
-        {Array.from({ length: total }, (_, i) => <span key={i} data-done={i < done ? '' : undefined}
-          className={`h-1.5 rounded-full ${i < done ? 'bg-success' : 'bg-line'}`} />)}
-      </div>
-      <p className="m-0 text-caption text-ink-3">{t('playItRight:weekCount', { done: Math.min(done, total), total })}</p>
-    </div>
-    <div><Button onClick={() => navigate(playMomentPath(toPlay(calls, played)))}>{t('playItRight:play')}</Button></div>
-    <p className="m-0 text-caption text-ink-3">{t('playItRight:howLong')}</p>
-  </section>
-}
-
-/** All six parts, any time: the part's number, name, and "This week" or how many moments it has. */
-function AllParts({ week, played, words }: { week: number; played: ReadonlySet<string>; words: Words }) {
-  const { t } = useTranslation()
-  const now = partOfWeek(week)
-  return <section aria-labelledby="pir-parts" className="grid gap-3">
-    <SectionLabel id="pir-parts">{t('playItRight:allParts')}</SectionLabel>
-    <ul className={`m-0 list-none divide-y divide-line overflow-hidden p-0 ${card}`}>
-      {PARTS.map(p => {
-        // This week's part goes on with the week; any other with its own next moment.
-        const next = toPlay(p.id === now.id ? weekCalls(week) : partCalls(p), played)
-        return <li key={p.id}>
-          <Link to={playMomentPath(next)} className={`flex w-full items-center gap-3 px-5 py-3.5 text-left hover:bg-raised laptop:px-6 ${focus}`}>
-            <span aria-hidden="true" className="grid size-8 flex-none place-items-center rounded-full bg-raised text-caption font-medium text-ink-2">{p.n}</span>
-            <span className="grid min-w-0 flex-1">
-              <span className="text-body font-medium text-ink">{words.part(p).name}</span>
-              <span className="text-caption text-ink-3">{p.id === now.id ? t('playItRight:thisWeek') : t('playItRight:moments', { count: partCalls(p).length })}</span>
-            </span>
-            <ChevronRight size={16} aria-hidden="true" className="flex-none text-ink-3" />
-          </Link>
-        </li>
-      })}
-    </ul>
-  </section>
-}
 
 /** One line of the strip: a caption, or someone saying or thinking something. */
 function StripLine({ panel }: { panel: Moment['panels'][number] }) {
@@ -179,30 +140,136 @@ function PlayMoment({ moment, week, played, markPlayed, words, homework }: {
   </article>
 }
 
-export default function PlayerFramePlayItRight() {
+/** A topic's tick: finished, the next to play, or not yet. */
+function Tick({ done, now = false }: { done: boolean; now?: boolean }) {
+  return <span aria-hidden="true" className={`grid size-6 flex-none place-items-center rounded-full border-2 ${done ? 'border-ink bg-ink text-surface' : now ? 'border-you' : 'border-line'}`}>
+    {done && <Check size={14} />}
+  </span>
+}
+
+const ROW = 'flex items-center gap-3 border-t border-line first:border-t-0'
+const ROW_LINK = `flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-lg py-2 hover:underline hover:underline-offset-4 ${focus}`
+const chevron = <ChevronRight size={16} aria-hidden="true" className="flex-none text-ink-3" />
+
+/** This week: the next topic's art, how many are done on the ball bar, and the week's topics; the next one has Play. */
+function ThisWeek({ topics, played }: { topics: Topic[]; played: ReadonlySet<string> }) {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const done = topics.filter(topic => finished(topic, played)).length
+  const next = topics.find(topic => !finished(topic, played))
+  const count = t('playItRight:ofTotal', { n: done, total: topics.length })
+  return <section aria-labelledby="pir-week" className={`${card} grid overflow-hidden laptop:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]`}>
+    <PixelArt move={next?.id ?? 'cheer'} label={next ? t('playItRight:artOf', { name: next.name }) : t('playItRight:artCheer')}
+      className="h-[210px] laptop:h-full laptop:min-h-[380px]" />
+    <div className="grid content-start gap-3.5 px-5 pb-2 pt-5 laptop:p-6 laptop:pb-3">
+      <div className="flex items-end justify-between gap-3">
+        <h2 id="pir-week" className="m-0 font-kit kit-card leading-none text-ink">{t('playItRight:thisWeek')}</h2>
+        <span className="text-caption text-ink-3">{count}</span>
+      </div>
+      <BallBar at={done} of={topics.length} label={t('playItRight:topicsThisWeek')} text={count} />
+      <ul className="m-0 list-none p-0">{topics.map(topic => {
+        const area = t(`playItRight:areas.${topic.area}`)
+        const isDone = finished(topic, played)
+        return <li key={topic.id} className={ROW}>
+          <Link to={topicPath(topic.id)} className={ROW_LINK}>
+            <Tick done={isDone} now={topic === next} />
+            <span className="grid min-w-0">
+              <span className="text-body font-medium text-ink">{topic.name}</span>
+              <span className="text-caption text-ink-3">{isDone ? t('playItRight:areaDone', { area }) : area}</span>
+            </span>
+          </Link>
+          {topic === next
+            ? <Button size="sm" className="min-w-[92px] flex-none" aria-label={t('playItRight:playNamed', { name: topic.name })}
+              onClick={() => navigate(topicPath(topic.id))}>{t('playItRight:playTopic')}</Button>
+            : chevron}
+        </li>
+      })}</ul>
+    </div>
+  </section>
+}
+
+/** All topics, by area: each station's topics the player may see, a row being the name and the idea. Step 8 puts the
+ *  stations on a pitch. */
+function AllTopics({ curriculum, player, played, first }: { curriculum: Curriculum; player: Player; played: ReadonlySet<string>; first: AreaId }) {
+  const { t } = useTranslation()
+  const [area, setArea] = useState(first)
+  return <section aria-labelledby="pir-all" className="grid gap-3">
+    <SectionLabel id="pir-all">{t('playItRight:allTopics')}</SectionLabel>
+    <div className="laptop:max-w-[560px]">
+      <SegmentedControl label={t('playItRight:area')} value={area} onValueChange={id => setArea(id as AreaId)}
+        options={curriculum.areas.map(a => ({ value: a.id, label: t(`playItRight:areas.${a.id}`) }))} />
+    </div>
+    <div className={`${card} grid gap-6 p-5 laptop:p-6`}>
+      {stationsFor(curriculum, area, player).map(({ station, topics }) => <section key={station.id} aria-labelledby={`pir-${station.id}`} className="grid gap-1.5">
+        <SectionLabel as="h3" id={`pir-${station.id}`}>{t(`playItRight:stations.${station.id}`)}</SectionLabel>
+        <ul className="m-0 list-none p-0">{topics.map(topic => {
+          const isDone = finished(topic, played)
+          return <li key={topic.id} className={ROW}>
+            <Link to={topicPath(topic.id)} className={ROW_LINK}>
+              <Tick done={isDone} />
+              <span className="grid min-w-0">
+                <span className="text-body font-medium text-ink">{topic.name}</span>
+                <span className="text-caption text-ink-3">{topic.idea}</span>
+                {isDone && <span className="sr-only">{t('playItRight:done')}</span>}
+              </span>
+            </Link>
+            {chevron}
+          </li>
+        })}</ul>
+      </section>)}
+    </div>
+  </section>
+}
+
+/** The safety topics, always open: never in a week, never counted. */
+function WhenYouNeedIt({ topics }: { topics: Topic[] }) {
+  const { t } = useTranslation()
+  return <section aria-labelledby="pir-help" className="grid gap-3">
+    <SectionLabel id="pir-help">{t('playItRight:whenYouNeed')}</SectionLabel>
+    <ul className={`m-0 list-none divide-y divide-line overflow-hidden p-0 ${card}`}>
+      {topics.map(topic => <li key={topic.id}>
+        <Link to={topicPath(topic.id)} className={`flex w-full items-center gap-3 px-5 py-3.5 text-left hover:bg-raised laptop:px-6 ${focus}`}>
+          <span className="min-w-0 flex-1 text-body font-medium text-ink">{topic.name}</span>{chevron}
+        </Link>
+      </li>)}
+    </ul>
+  </section>
+}
+
+function PlayItRightPage() {
   const { t } = useTranslation()
   const { user } = useAuth()
-  const { momentId } = useParams()
-  const { played, markPlayed } = usePlayed(user?.id)
-  const words = usePlayItRightWords()
+  const curriculum = useCurriculum()
+  const { played, playedBefore, ready } = usePlayed(user?.id)
+  const player = useTopicPlayer(user?.id)
   if (!user) return null
-  const week = planWeek(user.created_at ? new Date(user.created_at) : null)
-  const moment = momentId ? CALLS.find(m => m.id === momentId) : undefined
+  const c = curriculum.data
+  let body
+  if (curriculum.isError) body = <LoadError what={t('playItRight:tab')} onRetry={() => void curriculum.refetch()} retrying={curriculum.isFetching} />
+  else if (!c || !ready || !player) body = <PlayItRightOutline />
+  else {
+    // A new account starts at week 1; what was played before this week began decides a swap (weekFor).
+    const week = weekFor(c, planWeek(user.created_at ? new Date(user.created_at) : null), player,
+      playedBefore(startOfWeek(new Date(), { weekStartsOn: 1 })))
+    const next = week.find(topic => !finished(topic, played))
+    body = <div className="grid gap-6 laptop:gap-8">
+      <ThisWeek topics={week} played={played} />
+      <AllTopics curriculum={c} player={player} played={played} first={next?.area ?? 'tec'} />
+      <WhenYouNeedIt topics={c.topics.filter(topic => topic.alwaysOpen && maySee(topic, player))} />
+    </div>
+  }
   return <MobileShell>
     <div className="arc grid gap-6 pb-4 laptop:gap-8">
       <DevelopmentTabs active="play-it-right" />
-      {/* TRAK-990: a moment comes with the app, so it waits for nothing but its words in Greek. A new one starts fresh
-          (no call made yet). */}
-      {momentId ? !words.ready ? <MomentOutline /> : moment
-        ? <PlayMoment key={moment.id} moment={moment} week={week} played={played} markPlayed={markPlayed} words={words} />
-        : <p className="m-0 text-body text-ink-2">{t('playItRight:notFound')}</p>
-        : <Arriving outline={<PlayItRightOutline />} waiting={!words.ready}>{!words.ready ? <PlayItRightOutline /> : <div className="grid gap-6 laptop:gap-8">
-          <ThisWeek week={week} played={played} words={words} />
-          <AllParts week={week} played={played} words={words} />
-          <p className="m-0 text-caption text-ink-3">{t('playItRight:talk')}</p>
-        </div>}</Arriving>}
+      <Arriving outline={<PlayItRightOutline />}>{body}</Arriving>
     </div>
   </MobileShell>
+}
+
+/** TRAK-1002: an old moment's address (kept in a browser, or a link from before) opens the page. */
+export default function PlayerFramePlayItRight() {
+  const { momentId } = useParams()
+  return momentId ? <Navigate to={PLAY_IT_RIGHT} replace /> : <PlayItRightPage />
 }
 
 /** TRAK-894: a coach's homework, by its task: the part, the task with its Done, the five moments; or one of them. */
